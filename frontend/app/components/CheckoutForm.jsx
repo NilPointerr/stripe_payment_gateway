@@ -1,15 +1,22 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
+import { useRouter } from 'next/navigation'
 import { CardElement, useStripe, useElements } from '@stripe/react-stripe-js'
 
-export default function CheckoutForm() {
+export default function CheckoutForm({ defaultAmount = '1000', productName = null, variant = null, productId = null }) {
+  const router = useRouter()
   const stripe = useStripe()
   const elements = useElements()
-  const [amount, setAmount] = useState('1000') // Default $10.00 (in cents)
+  const [amount, setAmount] = useState(defaultAmount) // Default $10.00 (in cents)
   const [loading, setLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [messageType, setMessageType] = useState('') // 'success' or 'error'
+
+  // Update amount when defaultAmount prop changes
+  useEffect(() => {
+    setAmount(defaultAmount)
+  }, [defaultAmount])
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -60,6 +67,15 @@ export default function CheckoutForm() {
         setMessageType('success')
         // Clear card element
         cardElement.clear()
+        
+        // Redirect to product detail page after 2 seconds
+        setTimeout(() => {
+          if (productId) {
+            router.push(`/product/${productId}?payment=success`)
+          } else {
+            router.push('/')
+          }
+        }, 2000)
       }
     } catch (err) {
       setMessage(err.message || 'An error occurred. Please try again.')
@@ -86,18 +102,25 @@ export default function CheckoutForm() {
 
   return (
     <form onSubmit={handleSubmit} className="checkout-form">
+      {productName && (
+        <div className="form-group product-summary">
+          <div className="product-summary-content">
+            {productName && <p className="summary-product">Product: <strong>{productName}</strong></p>}
+            {variant && <p className="summary-variant">Variant: <strong>{variant}</strong></p>}
+          </div>
+        </div>
+      )}
       <div className="form-group">
-        <label htmlFor="amount">Amount (in cents)</label>
+        <label>Total Amount</label>
+        <div className="amount-display">
+          <span className="amount-currency">$</span>
+          <span className="amount-value">{(parseInt(amount) / 100).toFixed(2)}</span>
+        </div>
         <input
           id="amount"
-          type="number"
+          type="hidden"
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          min="50"
-          required
-          disabled={loading}
         />
-        <small>Example: 1000 = $10.00</small>
       </div>
 
       <div className="form-group">
